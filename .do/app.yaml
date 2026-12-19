@@ -3,7 +3,7 @@ region: nyc
 services:
   - name: api
     github:
-      repo: appliedpoetics/vosk.appliedpoetics.org
+      repo: AppliedPoetics/vosk.appliedpoetics.org
       branch: main
       deploy_on_push: true
     dockerfile_path: Dockerfile
