@@ -1,0 +1,33 @@
+name: vosk-appliedpoetics
+region: nyc
+services:
+  - name: api
+    github:
+      repo: appliedpoetics/vosk.appliedpoetics.org
+      branch: main
+      deploy_on_push: true
+    dockerfile_path: Dockerfile
+    http_port: 8080
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-1gb
+    health_check:
+      http_path: /health/ready
+      initial_delay_seconds: 30
+      period_seconds: 10
+      timeout_seconds: 5
+      failure_threshold: 5
+    liveness_health_check:
+      http_path: /health/live
+      initial_delay_seconds: 30
+      period_seconds: 10
+      timeout_seconds: 5
+      failure_threshold: 6
+    envs:
+      - key: VOSK_API_KEY
+        value: REPLACE_WITH_A_LONG_RANDOM_VALUE
+        scope: RUN_TIME
+        type: SECRET
+      - key: VOSK_MAX_AUDIO_BYTES
+        value: "26214400"
+        scope: RUN_TIME
+        type: GENERAL
