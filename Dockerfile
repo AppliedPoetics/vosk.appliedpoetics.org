@@ -1,6 +1,6 @@
 FROM python:3.12-slim AS model
 
-ARG VOSK_MODEL_URL=https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+ARG VOSK_MODEL_URL=https://alphacephei.com/vosk/models/vosk-model-en-us-0.42-gigaspeech.zip
 WORKDIR /tmp
 COPY scripts/download_model.py ./download_model.py
 RUN python download_model.py --url "$VOSK_MODEL_URL" --output /opt/vosk/model

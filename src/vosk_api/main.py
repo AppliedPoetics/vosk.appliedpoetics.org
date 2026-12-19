@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from vosk_api.transcriber import InvalidAudioError, Transcriber, VoskTranscriber
 
-DEFAULT_MODEL_PATH = Path("models/vosk-model-small-en-us-0.15")
+DEFAULT_MODEL_PATH = Path("models/vosk-model-en-us-0.42-gigaspeech")
 DEFAULT_MAX_AUDIO_BYTES = 25 * 1024 * 1024
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 

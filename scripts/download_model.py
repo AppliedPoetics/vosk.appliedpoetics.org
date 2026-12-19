@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 DEFAULT_MODEL_URL = (
-    "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip"
+    "https://alphacephei.com/vosk/models/vosk-model-en-us-0.42-gigaspeech.zip"
 )
 
 
@@ -47,7 +47,7 @@ def main() -> None:
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path("models/vosk-model-small-en-us-0.15"),
+        default=Path("models/vosk-model-en-us-0.42-gigaspeech"),
     )
     args = parser.parse_args()
     download_model(args.url, args.output)
