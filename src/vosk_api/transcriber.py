@@ -23,8 +23,23 @@ class Transcription:
     words: list[Word]
 
 
+@dataclass(frozen=True, slots=True)
+class RecognitionResult:
+    text: str
+    words: list[Word]
+    is_final: bool
+
+
+class RecognitionSession(Protocol):
+    def accept(self, audio: bytes) -> RecognitionResult: ...
+
+    def finish(self) -> RecognitionResult: ...
+
+
 class Transcriber(Protocol):
     def transcribe(self, audio: BinaryIO) -> Transcription: ...
+
+    def create_stream(self, sample_rate: float) -> RecognitionSession: ...
 
 
 class InvalidAudioError(ValueError):
@@ -48,6 +63,9 @@ class VoskTranscriber:
             for item in result.get("result", [])
         ]
         return result.get("text", "").strip(), words
+
+    def create_stream(self, sample_rate: float) -> RecognitionSession:
+        return VoskRecognitionSession(self._model, sample_rate)
 
     def transcribe(self, audio: BinaryIO) -> Transcription:
         try:
@@ -81,3 +99,25 @@ class VoskTranscriber:
             raise InvalidAudioError("Audio must be a valid WAV file.") from exc
 
         return Transcription(text=" ".join(text_parts), words=words)
+
+
+class VoskRecognitionSession:
+    def __init__(self, model: Model, sample_rate: float) -> None:
+        self._recognizer = KaldiRecognizer(model, sample_rate)
+        self._recognizer.SetWords(True)
+
+    def accept(self, audio: bytes) -> RecognitionResult:
+        if self._recognizer.AcceptWaveform(audio):
+            text, words = VoskTranscriber._parse_result(self._recognizer.Result())
+            return RecognitionResult(text=text, words=words, is_final=True)
+
+        result = json.loads(self._recognizer.PartialResult())
+        return RecognitionResult(
+            text=result.get("partial", "").strip(),
+            words=[],
+            is_final=False,
+        )
+
+    def finish(self) -> RecognitionResult:
+        text, words = VoskTranscriber._parse_result(self._recognizer.FinalResult())
+        return RecognitionResult(text=text, words=words, is_final=True)

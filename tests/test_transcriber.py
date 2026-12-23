@@ -43,6 +43,46 @@ def test_vosk_transcriber_collects_text_and_words(wav_bytes) -> None:
     recognizer.SetWords.assert_called_once_with(True)
 
 
+def test_vosk_stream_returns_partial_and_final_results() -> None:
+    with (
+        patch("vosk_api.transcriber.Model"),
+        patch("vosk_api.transcriber.KaldiRecognizer") as recognizer_class,
+    ):
+        recognizer = recognizer_class.return_value
+        recognizer.AcceptWaveform.side_effect = [False, True]
+        recognizer.PartialResult.return_value = json.dumps({"partial": "hel"})
+        recognizer.Result.return_value = json.dumps(
+            {
+                "text": "hello",
+                "result": [
+                    {"word": "hello", "start": 0.0, "end": 0.5, "conf": 0.9}
+                ],
+            }
+        )
+        recognizer.FinalResult.return_value = json.dumps(
+            {
+                "text": "world",
+                "result": [
+                    {"word": "world", "start": 0.5, "end": 1.0, "conf": 0.8}
+                ],
+            }
+        )
+        stream = VoskTranscriber(Path("unused")).create_stream(16000.0)
+
+        partial = stream.accept(b"first")
+        final = stream.accept(b"second")
+        remaining = stream.finish()
+
+    assert partial.text == "hel"
+    assert not partial.is_final
+    assert final.text == "hello"
+    assert final.is_final
+    assert final.words[0].confidence == 0.9
+    assert remaining.text == "world"
+    assert remaining.is_final
+    recognizer.SetWords.assert_called_once_with(True)
+
+
 def test_vosk_transcriber_rejects_stereo(wav_bytes) -> None:
     with (
         patch("vosk_api.transcriber.Model"),
