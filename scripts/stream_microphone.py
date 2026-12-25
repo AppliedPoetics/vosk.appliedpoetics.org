@@ -4,10 +4,53 @@
 import argparse
 import json
 import os
+import queue
+import threading
 import time
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from websockets.exceptions import ConnectionClosedOK
+
 DEFAULT_URL = "wss://vosk.appliedpoetics.org/v1/transcriptions/stream"
+AUDIO_QUEUE_CHUNKS = 16
+
+
+class AudioBuffer:
+    """Buffer microphone callbacks without blocking PortAudio's audio thread."""
+
+    def __init__(self, max_chunks: int = AUDIO_QUEUE_CHUNKS) -> None:
+        self._chunks: queue.Queue[bytes] = queue.Queue(maxsize=max_chunks)
+        self._input_overflowed = threading.Event()
+        self._send_buffer_filled = threading.Event()
+
+    def callback(self, indata, _frames, _time_info, status) -> None:
+        if status.input_overflow:
+            self._input_overflowed.set()
+        try:
+            # The callback's buffer is only valid until the callback returns.
+            self._chunks.put_nowait(bytes(indata))
+        except queue.Full:
+            self._send_buffer_filled.set()
+
+    def get(self, timeout: float | None = None) -> bytes:
+        return self._chunks.get(timeout=timeout)
+
+    def get_nowait(self) -> bytes:
+        return self._chunks.get_nowait()
+
+    def print_warnings(self) -> None:
+        if self._input_overflowed.is_set():
+            self._input_overflowed.clear()
+            print(
+                "\nWarning: microphone input overflowed; audio was dropped.",
+                flush=True,
+            )
+        if self._send_buffer_filled.is_set():
+            self._send_buffer_filled.clear()
+            print(
+                "\nWarning: audio send buffer filled; audio was dropped.",
+                flush=True,
+            )
 
 
 def positive_int(value: str) -> int:
@@ -53,6 +96,37 @@ def print_result(message: dict) -> None:
         print(f"\r\x1b[KFinal: {message.get('text', '')}")
     else:
         print(f"\r\x1b[KServer: {message}")
+
+
+def receive_results(
+    websocket, done: threading.Event, errors: list[Exception]
+) -> None:
+    try:
+        while True:
+            print_result(receive_message(websocket))
+    except ConnectionClosedOK:
+        pass
+    except Exception as exc:
+        errors.append(exc)
+    finally:
+        done.set()
+
+
+def check_receiver(done: threading.Event, errors: list[Exception]) -> None:
+    if errors:
+        raise errors[0]
+    if done.is_set():
+        raise RuntimeError("Server closed the connection before transcription finished.")
+
+
+def send_pending_audio(websocket, audio_buffer: AudioBuffer) -> None:
+    while True:
+        try:
+            audio = audio_buffer.get_nowait()
+        except queue.Empty:
+            break
+        audio_buffer.print_warnings()
+        websocket.send(audio)
 
 
 def parse_args() -> argparse.Namespace:
@@ -104,7 +178,6 @@ def main() -> None:
         print(sd.query_devices())
         return
 
-    from websockets.exceptions import ConnectionClosedOK
     from websockets.sync.client import connect
 
     device = args.device
@@ -118,7 +191,14 @@ def main() -> None:
     url = stream_url(args.url, sample_rate)
     blocksize = sample_rate // 4
 
-    with connect(url, additional_headers=headers, open_timeout=10) as websocket:
+    # Audio and transcription messages keep the stream active. Client keepalive
+    # pings can otherwise time out while the recognition service is busy.
+    with connect(
+        url,
+        additional_headers=headers,
+        open_timeout=10,
+        ping_interval=None,
+    ) as websocket:
         ready = receive_message(websocket)
         if ready.get("type") != "ready":
             raise RuntimeError(f"Expected a ready message, received: {ready}")
@@ -127,31 +207,48 @@ def main() -> None:
             "press Ctrl+C to stop."
         )
 
+        audio_buffer = AudioBuffer()
+        receiver_done = threading.Event()
+        receiver_errors: list[Exception] = []
+        receiver = threading.Thread(
+            target=receive_results,
+            args=(websocket, receiver_done, receiver_errors),
+            name="websocket-receiver",
+            daemon=True,
+        )
+        receiver.start()
+
         with sd.RawInputStream(
             samplerate=sample_rate,
             blocksize=blocksize,
             device=device,
             channels=1,
             dtype="int16",
-        ) as microphone:
+            callback=audio_buffer.callback,
+        ):
             deadline = time.monotonic() + args.seconds if args.seconds else None
             try:
                 while deadline is None or time.monotonic() < deadline:
-                    audio, overflowed = microphone.read(blocksize)
-                    if overflowed:
-                        print("\nWarning: microphone input overflowed.", flush=True)
-                    websocket.send(bytes(audio))
-                    print_result(receive_message(websocket))
+                    check_receiver(receiver_done, receiver_errors)
+                    try:
+                        audio = audio_buffer.get(timeout=0.1)
+                    except queue.Empty:
+                        audio_buffer.print_warnings()
+                        continue
+                    audio_buffer.print_warnings()
+                    websocket.send(audio)
             except KeyboardInterrupt:
                 pass
 
+        # Stop callbacks before flushing so every captured chunk precedes EOF.
+        send_pending_audio(websocket, audio_buffer)
+        audio_buffer.print_warnings()
+        check_receiver(receiver_done, receiver_errors)
         print("\nFinishing transcription...", flush=True)
         websocket.send("eof")
-        try:
-            while True:
-                print_result(receive_message(websocket))
-        except ConnectionClosedOK:
-            pass
+        receiver.join()
+        if receiver_errors:
+            raise receiver_errors[0]
 
 
 if __name__ == "__main__":
