@@ -17,7 +17,7 @@ COPY --from=uv /uv /uvx /bin/
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 COPY src ./src
-COPY scripts/download_model.py scripts/docker-entrypoint.sh ./scripts/
+COPY scripts/download_model.py scripts/docker-entrypoint.sh scripts/startup_health.py ./scripts/
 RUN uv sync --locked --no-dev --no-editable --no-cache \
     && useradd --create-home --uid 10001 appuser \
     && mkdir -p /opt/vosk \
