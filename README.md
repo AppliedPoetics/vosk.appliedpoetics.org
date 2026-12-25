@@ -106,7 +106,7 @@ If `VOSK_API_KEY` is configured, WebSocket clients must supply the same `X-API-K
 | `VOSK_STREAM_IDLE_TIMEOUT_SECONDS` | `60` | Maximum wait between audio or control frames |
 | `VOSK_MAX_STREAM_SECONDS` | `3600` | Maximum total session duration |
 | `VOSK_MAX_CONCURRENT_STREAMS` | `8` | Maximum active sessions per service process |
-| `VOSK_CORS_ORIGINS` | API docs and local Rails origins | Comma-separated HTTP upload CORS origins; empty disables CORS |
+| `VOSK_CORS_ORIGINS` | API docs, writing lab, and local development origins | Comma-separated HTTP upload CORS origins; empty disables CORS |
 
 Browser JavaScript cannot set arbitrary headers on a native WebSocket. Use an unauthenticated public deployment with appropriate rate limiting, or issue short-lived connection tickets at the edge rather than placing a long-lived API key in the URL.
 

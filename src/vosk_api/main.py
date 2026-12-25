@@ -42,8 +42,12 @@ DEFAULT_MAX_STREAM_SECONDS = 3600.0
 DEFAULT_MAX_CONCURRENT_STREAMS = 8
 DEFAULT_CORS_ORIGINS = (
     "https://api.appliedpoetics.org",
+    "https://appliedpoetics.org",
+    "https://www.appliedpoetics.org",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "http://localhost:4321",
+    "http://127.0.0.1:4321",
 )
 WS_TRY_AGAIN_LATER = 1013
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)

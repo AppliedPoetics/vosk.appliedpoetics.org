@@ -301,17 +301,25 @@ def test_client_disconnect_does_not_finish_stream(fake_transcriber) -> None:
     assert not fake_transcriber.stream.finished
 
 
-def test_upload_cors_allows_the_api_documentation_origin(client: TestClient) -> None:
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://api.appliedpoetics.org",
+        "https://appliedpoetics.org",
+        "https://www.appliedpoetics.org",
+        "http://localhost:4321",
+        "http://127.0.0.1:4321",
+    ],
+)
+def test_upload_cors_allows_web_origins(client: TestClient, origin: str) -> None:
     response = client.options(
         "/v1/transcriptions",
         headers={
-            "Origin": "https://api.appliedpoetics.org",
+            "Origin": origin,
             "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "content-type,x-api-key",
         },
     )
 
     assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == (
-        "https://api.appliedpoetics.org"
-    )
+    assert response.headers["access-control-allow-origin"] == origin
