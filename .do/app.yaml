@@ -1,5 +1,17 @@
-name: vosk-appliedpoetics
+name: vosk-appliedpoetics-org
 region: nyc
+domains:
+  - domain: vosk.appliedpoetics.org
+    type: PRIMARY
+features:
+  - buildpack-stack=ubuntu-22
+ingress:
+  rules:
+    - component:
+        name: api
+      match:
+        path:
+          prefix: /
 services:
   - name: api
     github:
@@ -12,13 +24,13 @@ services:
     instance_size_slug: apps-d-4vcpu-16gb
     health_check:
       http_path: /health/ready
-      initial_delay_seconds: 120
+      initial_delay_seconds: 600
       period_seconds: 10
       timeout_seconds: 5
       failure_threshold: 5
     liveness_health_check:
       http_path: /health/live
-      initial_delay_seconds: 120
+      initial_delay_seconds: 600
       period_seconds: 10
       timeout_seconds: 5
       failure_threshold: 6
