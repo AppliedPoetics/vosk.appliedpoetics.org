@@ -39,3 +39,31 @@ services:
         value: "26214400"
         scope: RUN_TIME
         type: GENERAL
+      - key: VOSK_MAX_STREAM_FRAME_BYTES
+        value: "262144"
+        scope: RUN_TIME
+        type: GENERAL
+      - key: VOSK_MIN_SAMPLE_RATE
+        value: "8000"
+        scope: RUN_TIME
+        type: GENERAL
+      - key: VOSK_MAX_SAMPLE_RATE
+        value: "48000"
+        scope: RUN_TIME
+        type: GENERAL
+      - key: VOSK_STREAM_IDLE_TIMEOUT_SECONDS
+        value: "60"
+        scope: RUN_TIME
+        type: GENERAL
+      - key: VOSK_MAX_STREAM_SECONDS
+        value: "3600"
+        scope: RUN_TIME
+        type: GENERAL
+      - key: VOSK_MAX_CONCURRENT_STREAMS
+        value: "8"
+        scope: RUN_TIME
+        type: GENERAL
+      - key: VOSK_CORS_ORIGINS
+        value: "https://api.appliedpoetics.org"
+        scope: RUN_TIME
+        type: GENERAL
