@@ -1,6 +1,6 @@
 # Vosk speech recognition API
 
-Offline speech recognition using Vosk's `vosk-model-en-us-0.42-gigaspeech` model.
+Offline speech recognition using Vosk's `vosk-model-en-us-0.22-lgraph` model.
 
 ## Setup
 
@@ -23,7 +23,7 @@ Start the API on port 8080:
 uv run --env-file .env vosk-api
 ```
 
-The production container downloads the model on its first startup instead of embedding it in the image. This keeps the multi-gigabyte model from exhausting the Docker builder's memory; allow several minutes for a new container to become ready.
+The production image includes the model at build time. The `lgraph` model keeps the container within App Platform's 4 GiB runtime filesystem limit while supporting dynamic vocabulary.
 
 Run the automated tests with:
 

@@ -29,7 +29,7 @@ from vosk_api.transcriber import (
     VoskTranscriber,
 )
 
-DEFAULT_MODEL_PATH = Path("models/vosk-model-en-us-0.42-gigaspeech")
+DEFAULT_MODEL_PATH = Path("models/vosk-model-en-us-0.22-lgraph")
 DEFAULT_MAX_AUDIO_BYTES = 25 * 1024 * 1024
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 

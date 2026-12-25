@@ -24,13 +24,13 @@ services:
     instance_size_slug: apps-d-4vcpu-16gb
     health_check:
       http_path: /health/ready
-      initial_delay_seconds: 600
+      initial_delay_seconds: 120
       period_seconds: 10
       timeout_seconds: 5
       failure_threshold: 5
     liveness_health_check:
       http_path: /health/live
-      initial_delay_seconds: 600
+      initial_delay_seconds: 120
       period_seconds: 10
       timeout_seconds: 5
       failure_threshold: 6
