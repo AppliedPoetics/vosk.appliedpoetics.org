@@ -33,12 +33,25 @@ uv run --extra test pytest
 
 ## HTTP transcription
 
-Upload an uncompressed, mono, 16-bit PCM WAV file:
+Upload an uncompressed, mono, 16-bit PCM WAV file (25 MiB maximum by default):
 
 ```bash
 curl -X POST https://vosk.appliedpoetics.org/v1/transcriptions \
   -F "audio=@speech.wav;type=audio/wav"
 ```
+
+A successful response contains the complete transcript and any available word-level timing and confidence data:
+
+```json
+{
+  "text": "hello world",
+  "words": [
+    {"word": "hello", "start": 0.0, "end": 0.5, "confidence": 0.98}
+  ]
+}
+```
+
+Invalid WAV input returns `400`; missing or invalid API keys return `401`; oversized uploads return `413`.
 
 ## Live WebSocket transcription
 
@@ -48,7 +61,7 @@ Connect to:
 wss://vosk.appliedpoetics.org/v1/transcriptions/stream?sample_rate=16000
 ```
 
-`sample_rate` is optional and defaults to `16000`. Send each audio chunk as a **binary WebSocket frame** containing raw, mono, signed 16-bit little-endian PCM (`pcm_s16le`) at that sample rate. Do not send a WAV header.
+`sample_rate` is optional and defaults to `16000`; supported rates range from `8000` through `48000` Hz by default. Send each audio chunk as a **binary WebSocket frame** containing raw, mono, signed 16-bit little-endian PCM (`pcm_s16le`) at that sample rate. Do not send a WAV header.
 
 When audio is complete, send the text frame `eof`. The server sends any remaining final transcription and closes the connection normally. Client disconnects without `eof` do not produce a final transcription.
 
@@ -78,9 +91,24 @@ Malformed input produces an `error` message followed by a WebSocket close:
 {"type":"error","detail":"Audio must contain complete 16-bit PCM samples."}
 ```
 
-The combined audio in one stream is limited to 25 MiB by default, matching the WAV upload limit. The limit is configurable with `VOSK_MAX_AUDIO_BYTES`.
+The combined audio in one stream is limited to 25 MiB by default, matching the WAV upload limit. Individual binary frames are limited to 256 KiB. Streams also have a 60-second idle timeout, a one-hour maximum duration, and a default limit of eight concurrent sessions per process. Recognition applies backpressure by processing each connection's chunks sequentially.
 
-If `VOSK_API_KEY` is configured, WebSocket clients must supply the same `X-API-Key` header used by the HTTP endpoint.
+If `VOSK_API_KEY` is configured, WebSocket clients must supply the same `X-API-Key` header used by the HTTP endpoint. Capacity errors use close code `1013`; malformed data uses `1003`; size limits use `1009`; authentication, sample-rate, and timeout violations use `1008`.
+
+### Stream configuration
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `VOSK_MAX_AUDIO_BYTES` | `26214400` | Maximum aggregate upload or stream audio bytes |
+| `VOSK_MAX_STREAM_FRAME_BYTES` | `262144` | Maximum bytes in one binary WebSocket frame |
+| `VOSK_MIN_SAMPLE_RATE` | `8000` | Minimum accepted stream sample rate |
+| `VOSK_MAX_SAMPLE_RATE` | `48000` | Maximum accepted stream sample rate |
+| `VOSK_STREAM_IDLE_TIMEOUT_SECONDS` | `60` | Maximum wait between audio or control frames |
+| `VOSK_MAX_STREAM_SECONDS` | `3600` | Maximum total session duration |
+| `VOSK_MAX_CONCURRENT_STREAMS` | `8` | Maximum active sessions per service process |
+| `VOSK_CORS_ORIGINS` | API docs and local Rails origins | Comma-separated HTTP upload CORS origins; empty disables CORS |
+
+Browser JavaScript cannot set arbitrary headers on a native WebSocket. Use an unauthenticated public deployment with appropriate rate limiting, or issue short-lived connection tickets at the edge rather than placing a long-lived API key in the URL.
 
 ### Manual microphone test
 
@@ -114,5 +142,6 @@ Use `--list-devices` to list available input devices and `--device INDEX_OR_NAME
 - `GET /health/ready`
 - `GET /docs`
 - `GET /openapi.json`
+- `GET /asyncapi.json`
 
-WebSocket routes are not included in FastAPI's OpenAPI schema.
+WebSocket routes are not included in FastAPI's OpenAPI schema; the AsyncAPI document describes the complete streaming protocol.
